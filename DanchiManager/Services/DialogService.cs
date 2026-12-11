@@ -1,4 +1,5 @@
-﻿using System.Windows;
+﻿using System.IO;
+using System.Windows;
 using DanchiManager.ViewModels;
 using DanchiManager.Views;
 using Microsoft.Win32;
@@ -23,7 +24,8 @@ public interface IDialogService
     bool? ShowBuildingPick(BuildingPickViewModel vm);
     bool? ShowEnvelopes(EnvelopePreviewViewModel vm);
     bool? ShowFeeList(FeeListPreviewViewModel vm);
-    string? PickOpenDb();
+    bool? ShowDatabaseLocation(DatabaseLocationViewModel vm);
+    string? PickDbLocation(string? initialPath);
     string? PickSaveFile(string filter, string defaultName);
 }
 
@@ -62,20 +64,28 @@ public sealed class DialogService : IDialogService
     public bool? ShowEnvelopes(EnvelopePreviewViewModel vm) => Show(new EnvelopePreviewWindow { DataContext = vm });
     public bool? ShowFeeList(FeeListPreviewViewModel vm) => Show(new FeeListPreviewWindow { DataContext = vm });
 
+    public bool? ShowDatabaseLocation(DatabaseLocationViewModel vm) => Show(new DatabaseLocationWindow { DataContext = vm });
+
     bool? Show(Window w)
     {
         w.Owner = Owner;
-        w.WindowStartupLocation = WindowStartupLocation.CenterOwner;
+        w.WindowStartupLocation = Owner is null ? WindowStartupLocation.CenterScreen : WindowStartupLocation.CenterOwner;
         return w.ShowDialog();
     }
 
-    public string? PickOpenDb()
+    public string? PickDbLocation(string? initialPath)
     {
+        var folder = Path.GetDirectoryName(initialPath);
         var dlg = new OpenFileDialog
         {
             Filter = "SQLite データベース (*.db)|*.db|すべてのファイル (*.*)|*.*",
-            Title = "データベースを開く",
+            Title = "データ保存先を選択（新しいファイル名の入力も可）",
+            CheckFileExists = false,
+            CheckPathExists = true,
+            DefaultExt = "db",
+            FileName = string.IsNullOrEmpty(initialPath) ? PathService.DefaultDbFileName : Path.GetFileName(initialPath),
         };
+        if (!string.IsNullOrEmpty(folder) && Directory.Exists(folder)) dlg.InitialDirectory = folder;
         return dlg.ShowDialog(Owner) == true ? dlg.FileName : null;
     }
 

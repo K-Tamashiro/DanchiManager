@@ -24,11 +24,27 @@ public sealed class DatabaseService : IDisposable
             Mode = SqliteOpenMode.ReadWriteCreate,
             Cache = SqliteCacheMode.Shared,
         }.ToString());
-        _cnn.Open();
+        try
+        {
+            _cnn.Open();
+            Configure(PathService.IsNetworkPath(path));
+            EnsureSchema();
+        }
+        catch
+        {
+            _cnn.Dispose();
+            throw;
+        }
+    }
+
+    // ネットワーク上の DB は WAL が使えない（共有メモリが必要）ため DELETE モードにし、他PCの書き込み待ちを長めに取る。
+    void Configure(bool onNetwork)
+    {
         using var cmd = _cnn.CreateCommand();
-        cmd.CommandText = "PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000;";
+        cmd.CommandText = onNetwork
+            ? "PRAGMA busy_timeout=30000; PRAGMA journal_mode=DELETE; PRAGMA foreign_keys=ON;"
+            : "PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000;";
         cmd.ExecuteNonQuery();
-        EnsureSchema();
     }
 
     public static DatabaseService Open(string path)

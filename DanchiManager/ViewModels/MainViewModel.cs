@@ -306,16 +306,12 @@ public partial class MainViewModel : ObservableObject, IDisposable
     private void ChangeDatabase()
     {
         if (Locked) { _dialogs.Info("ロックを解除してください。"); return; }
-        var path = _dialogs.PickOpenDb();
-        if (path is null) return;
-        var nextDb = DatabaseService.Open(path);
+        var nextDb = DatabaseLocationService.Relocate(_db, _settings, _dialogs);
+        if (nextDb is null) return;
         var previousDb = _db;
         _db = nextDb;
         previousDb.Dispose();
-        _settings.UseCustomPath = true;
-        _settings.DatabasePath = path;
-        PathService.SaveSettings(_settings);
-        DbPathDisplay = path;
+        DbPathDisplay = nextDb.FilePath;
         Reload(null);
     }
 

@@ -255,7 +255,7 @@
                     Command="{Binding ToggleLockCommand}" VerticalAlignment="Center" Margin="8,0,0,0"/>
         </StackPanel>
         <UniformGrid DockPanel.Dock="Bottom" Columns="3" Margin="0,0,0,8">
-          <Button Style="{StaticResource WinButton}" Command="{Binding ChangeDatabaseCommand}" Content="DBパス"/>
+          <Button Style="{StaticResource WinButton}" Command="{Binding ChangeDatabaseCommand}" Content="データ保存先"/>
           <Button Style="{StaticResource WinButton}" Command="{Binding BackupCommand}" Content="バックアップ"/>
           <Button Style="{StaticResource WinButton}" Command="{Binding ExportCsvCommand}" Content="CSV出力"/>
         </UniformGrid>
