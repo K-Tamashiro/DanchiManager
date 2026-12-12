@@ -23,6 +23,7 @@ public partial class ParkingViewModel : ObservableObject
         _dialogs = dialogs;
         _print = print;
         foreach (var lot in db.LoadLots()) Lots.Add(lot);
+        AttachLinkChoices();
         SelectedLot = Lots.FirstOrDefault();
     }
 
@@ -39,7 +40,11 @@ public partial class ParkingViewModel : ObservableObject
             Fee = 5000,
         };
         for (var i = 1; i <= 10; i++)
-            lot.Slots.Add(new ParkingSlot { No = i, Occupant = "空き" });
+        {
+            var slot = new ParkingSlot { No = i, Occupant = "空き" };
+            PrepareNewSlot(slot);
+            lot.Slots.Add(slot);
+        }
         _db.SaveLot(lot);
         Lots.Add(lot);
         SelectedLot = lot;
@@ -71,7 +76,9 @@ public partial class ParkingViewModel : ObservableObject
     private void AddSlot()
     {
         if (SelectedLot is null) return;
-        SelectedLot.Slots.Add(new ParkingSlot { Occupant = "空き" });
+        var slot = new ParkingSlot { Occupant = "空き" };
+        PrepareNewSlot(slot);
+        SelectedLot.Slots.Add(slot);
         Renumber();
         SelectedSlot = SelectedLot.Slots[^1];
         OnPropertyChanged(nameof(OccupiedTotal));
@@ -114,10 +121,53 @@ public partial class ParkingViewModel : ObservableObject
         if (_dialogs.ShowParkingPick(pick) != true) return;
         var selected = pick.SelectedLots;
         if (selected.Count == 0) return;
-        _print.PrintParking(selected);
+        var names = _db.LoadBuildings().ToDictionary(b => b.Id, b => b.Name);
+        _print.PrintParking(selected, names);
     }
 
     [RelayCommand] private void Close() => RequestClose?.Invoke(this, true);
 
     public event EventHandler<bool>? RequestClose;
+
+    // 棟と部屋の選択肢を各枠に渡す。棟の先頭には空欄を置く（外部の利用者は空欄のまま）
+    void AttachLinkChoices()
+    {
+        var buildings = _db.LoadBuildings();
+        var choices = new List<BuildingChoice> { new("", "") };
+        choices.AddRange(buildings.Select(b => new BuildingChoice(b.Id, b.Name)));
+        var roomsByBuilding = buildings.ToDictionary(b => b.Id, b => (IReadOnlyList<string>)b.AllRoomNos.ToList());
+        var namesByBuilding = buildings.ToDictionary(b => b.Id, b => b.Name);
+        var residents = _db.LoadRooms()
+            .Where(r => r.Vacancy != VacancyFlag.Vacant && !string.IsNullOrWhiteSpace(r.Name))
+            .GroupBy(r => (r.BuildingName, r.RoomNo))
+            .ToDictionary(g => g.Key, g => g.First().Name);
+
+        IReadOnlyList<string> RoomsFor(string buildingId) =>
+            roomsByBuilding.TryGetValue(buildingId, out var rooms) ? rooms : [];
+
+        string ResidentFor(string buildingId, string roomNo)
+        {
+            if (!namesByBuilding.TryGetValue(buildingId, out var buildingName)) return "";
+            return residents.TryGetValue((buildingName, roomNo), out var name) ? name : "";
+        }
+
+        foreach (var slot in Lots.SelectMany(l => l.Slots))
+        {
+            slot.BeginLoadLink();
+            slot.RoomChoicesFor = RoomsFor;
+            slot.ResidentNameFor = ResidentFor;
+            slot.BuildingChoices = choices;
+            slot.EndLoadLink();
+        }
+    }
+
+    void PrepareNewSlot(ParkingSlot slot)
+    {
+        var sample = Lots.SelectMany(l => l.Slots).FirstOrDefault(s => s.RoomChoicesFor is not null);
+        if (sample is null) return;
+        slot.RoomChoicesFor = sample.RoomChoicesFor;
+        slot.ResidentNameFor = sample.ResidentNameFor;
+        slot.BuildingChoices = sample.BuildingChoices;
+        slot.EndLoadLink();
+    }
 }

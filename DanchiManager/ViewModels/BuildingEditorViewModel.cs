@@ -71,11 +71,12 @@ public partial class BuildingEditorViewModel : ObservableObject
         var floors = new List<FloorDef>();
         foreach (var line in CustomLayout.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
         {
-            var rooms = line.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-                .Select(x => x.Trim()).Where(x => x.Length > 0).ToList();
-            if (rooms.Count == 0) continue;
+            // 空の項目（空白のみを含む）は位置を保ったまま割り当て無しの枠として残す
+            var rooms = line.Split(',').Select(x => x.Trim()).ToList();
+            if (rooms.All(x => x.Length == 0)) continue;
             var level = floors.Count + 1;
-            if (int.TryParse(rooms[0], out var n) && n >= 100)
+            var firstNo = rooms.First(x => x.Length > 0);
+            if (int.TryParse(firstNo, out var n) && n >= 100)
                 level = Math.Max(1, n / 100);
             floors.Add(new FloorDef { Level = level, Rooms = rooms });
         }

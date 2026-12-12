@@ -19,37 +19,43 @@ public sealed class PrintService
 
     public void PrintBuilding(string title, IEnumerable<RoomRecord> rooms, BuildingStats stats, bool includePhone)
     {
-        var doc = NewDoc();
-        doc.Blocks.Add(BuildingSection(title, rooms, stats, includePhone));
-        PreviewAndPrint(doc, title);
+        var roomList = rooms.ToList();
+        PreviewAndPrint(management => BuildingDocument(title, roomList, stats, includePhone, management), title);
     }
 
     public void PrintBuildings(IEnumerable<(string Title, IReadOnlyList<RoomRecord> Rooms, BuildingStats Stats)> buildings)
     {
-        var doc = BuildingsDocument(buildings);
-        if (doc.Blocks.Count > 0)
-            PreviewAndPrint(doc, "全棟情報");
+        var list = buildings.ToList();
+        if (list.Count == 0) return;
+        PreviewAndPrint(management => BuildingsDocument(list, management), "全棟情報");
     }
 
-    static FlowDocument BuildingsDocument(IEnumerable<(string Title, IReadOnlyList<RoomRecord> Rooms, BuildingStats Stats)> buildings)
+    static FlowDocument BuildingDocument(string title, IReadOnlyList<RoomRecord> rooms, BuildingStats stats, bool includePhone, bool management)
     {
-        var doc = NewDoc();
+        var doc = NewDoc(null, management);
+        doc.Blocks.Add(BuildingSection(title, rooms, stats, includePhone, management));
+        return doc;
+    }
+
+    static FlowDocument BuildingsDocument(IReadOnlyList<(string Title, IReadOnlyList<RoomRecord> Rooms, BuildingStats Stats)> buildings, bool management)
+    {
+        var doc = NewDoc(null, management);
         foreach (var building in buildings)
         {
-            var section = BuildingSection(building.Title, building.Rooms, building.Stats, includePhone: true);
+            var section = BuildingSection(building.Title, building.Rooms, building.Stats, includePhone: true, management);
             section.BreakPageBefore = doc.Blocks.Count > 0;
             doc.Blocks.Add(section);
         }
         return doc;
     }
 
-    static Section BuildingSection(string title, IEnumerable<RoomRecord> rooms, BuildingStats stats, bool includePhone)
+    static Section BuildingSection(string title, IEnumerable<RoomRecord> rooms, BuildingStats stats, bool includePhone, bool management)
     {
         var section = new Section();
-        section.Blocks.Add(P(title, 18, FontWeights.Bold));
+        section.Blocks.Add(P(title, Size(18, management), FontWeights.Bold));
         var table = Table(includePhone
             ? ["号室", "氏名", "電話", "空", "入院", "人数", "バイク", "自転車", "備考"]
-            : ["号室", "氏名", "空", "入院", "人数", "バイク", "自転車", "備考"]);
+            : ["号室", "氏名", "空", "入院", "人数", "バイク", "自転車", "備考"], management);
         // Give names, phone numbers and notes more room than numeric columns.
         double[] weights = includePhone
             ? [0.8, 1.8, 2.0, 0.5, 0.7, 0.7, 0.9, 1.0, 2.6]
@@ -79,24 +85,30 @@ public sealed class PrintService
                     r.Bicycles > 0 ? r.Bicycles.ToString() : "",
                     r.Note,
                 };
-            AddRow(table, cells);
+            AddRow(table, cells, management);
         }
         AddRow(table, includePhone
             ? ["合計", "", "", stats.Vacant.ToString(), stats.Hospital.ToString(), stats.People.ToString(), stats.Bikes.ToString(), stats.Bicycles.ToString(), ""]
-            : ["合計", "", stats.Vacant.ToString(), stats.Hospital.ToString(), stats.People.ToString(), stats.Bikes.ToString(), stats.Bicycles.ToString(), ""]);
+            : ["合計", "", stats.Vacant.ToString(), stats.Hospital.ToString(), stats.People.ToString(), stats.Bikes.ToString(), stats.Bicycles.ToString(), ""], management);
         section.Blocks.Add(table);
         return section;
     }
 
     public void PrintTotals(string title, IEnumerable<(string Name, BuildingStats Stats)> rows, BuildingStats all)
     {
-        var doc = NewDoc(title);
-        var table = Table(["棟", "戸数", "空き", "入院", "人数", "バイク", "自転車"]);
+        var rowList = rows.ToList();
+        PreviewAndPrint(management => TotalsDocument(title, rowList, all, management), title);
+    }
+
+    static FlowDocument TotalsDocument(string title, IReadOnlyList<(string Name, BuildingStats Stats)> rows, BuildingStats all, bool management)
+    {
+        var doc = NewDoc(title, management);
+        var table = Table(["棟", "戸数", "空き", "入院", "人数", "バイク", "自転車"], management);
         foreach (var (name, s) in rows)
-            AddRow(table, [name, s.Units.ToString(), s.Vacant.ToString(), s.Hospital.ToString(), s.People.ToString(), s.Bikes.ToString(), s.Bicycles.ToString()]);
-        AddRow(table, ["合計", all.Units.ToString(), all.Vacant.ToString(), all.Hospital.ToString(), all.People.ToString(), all.Bikes.ToString(), all.Bicycles.ToString()]);
+            AddRow(table, [name, s.Units.ToString(), s.Vacant.ToString(), s.Hospital.ToString(), s.People.ToString(), s.Bikes.ToString(), s.Bicycles.ToString()], management);
+        AddRow(table, ["合計", all.Units.ToString(), all.Vacant.ToString(), all.Hospital.ToString(), all.People.ToString(), all.Bikes.ToString(), all.Bicycles.ToString()], management);
         doc.Blocks.Add(table);
-        PreviewAndPrint(doc, title);
+        return doc;
     }
 
     public void PrintEnvelopes(int year, IEnumerable<RoomRecord> members)
@@ -188,58 +200,83 @@ public sealed class PrintService
 
     public void PrintFeeList(int year, IEnumerable<(string Building, string RoomNo, string Name, int Total, bool Member, int Sort)> rows)
     {
-        var doc = NewDoc($"令和{year}年度 会費集金一覧");
-        var table = Table(["棟", "号室", "氏名", "会費合計", "会員"]);
+        var rowList = rows.ToList();
+        PreviewAndPrint(management => FeeListDocument(year, rowList, management), "会費一覧");
+    }
+
+    static FlowDocument FeeListDocument(int year, IReadOnlyList<(string Building, string RoomNo, string Name, int Total, bool Member, int Sort)> rows, bool management)
+    {
+        var doc = NewDoc($"令和{year}年度 会費集金一覧", management);
+        var table = Table(["棟", "号室", "氏名", "会費合計", "会員"], management);
         var sum = 0;
         foreach (var r in rows)
         {
             sum += r.Total;
-            AddRow(table, [r.Building, r.RoomNo, r.Name, r.Total.ToString("N0"), r.Member ? "○" : ""]);
+            AddRow(table, [r.Building, r.RoomNo, r.Name, r.Total.ToString("N0"), r.Member ? "○" : ""], management);
         }
-        AddRow(table, ["合計", "", "", sum.ToString("N0"), ""]);
+        AddRow(table, ["合計", "", "", sum.ToString("N0"), ""], management);
         doc.Blocks.Add(table);
-        PreviewAndPrint(doc, "会費一覧");
+        return doc;
     }
 
-    public void PrintParking(IEnumerable<ParkingLot> lots)
+    public void PrintParking(IEnumerable<ParkingLot> lots, IReadOnlyDictionary<string, string>? buildingNames = null)
     {
-        var doc = NewDoc();
+        var lotList = lots.ToList();
+        if (lotList.Count == 0) return;
+        var names = buildingNames ?? new Dictionary<string, string>();
+        PreviewAndPrint(management => ParkingDocument(lotList, names, management), "駐車場管理");
+    }
+
+    static FlowDocument ParkingDocument(IReadOnlyList<ParkingLot> lots, IReadOnlyDictionary<string, string> buildingNames, bool management)
+    {
+        var doc = NewDoc(null, management);
         foreach (var lot in lots)
         {
-            var section = ParkingSection(lot);
+            var section = ParkingSection(lot, buildingNames, management);
             section.BreakPageBefore = doc.Blocks.Count > 0;
             doc.Blocks.Add(section);
         }
-        if (doc.Blocks.Count > 0)
-            PreviewAndPrint(doc, "駐車場管理");
+        return doc;
     }
 
-    static Section ParkingSection(ParkingLot lot)
+    static Section ParkingSection(ParkingLot lot, IReadOnlyDictionary<string, string> buildingNames, bool management)
     {
         var occupied = lot.OccupiedCount;
         var usable = lot.Slots.Count(s => !s.IsInvalid);
         var section = new Section();
-        section.Blocks.Add(P($"{lot.Name}  （月額 {lot.Fee:N0} 円）", 18, FontWeights.Bold));
-        section.Blocks.Add(P($"使用中 {occupied} 台 / 利用可能 {usable} 枠 / 全 {lot.Slots.Count} 枠", 13, FontWeights.Normal));
-        var table = Table(["番号", "状態", "使用者", "車番"]);
-        double[] weights = [0.7, 1.0, 3.0, 2.3];
-        for (var i = 0; i < weights.Length; i++)
-            table.Columns[i].Width = new GridLength(weights[i], GridUnitType.Star);
+        section.Blocks.Add(P($"{lot.Name}  （月額 {lot.Fee:N0} 円）", Size(18, management), FontWeights.Bold));
+        section.Blocks.Add(P($"使用中 {occupied} 台 / 利用可能 {usable} 枠 / 全 {lot.Slots.Count} 枠", Size(13, management), FontWeights.Normal));
+        var table = Table(["番号", "状態", "棟", "部屋番号", "使用者", "車番", "利用開始日"], management);
+        // 内容に合わせた固定幅。使用者だけ残り幅を使う。車番は 尾張小牧500あ88-88（13文字）が1行で入る幅
+        GridLength[] widths = management
+            ? [new GridLength(54), new GridLength(86), new GridLength(112), new GridLength(86), new GridLength(120), new GridLength(176), new GridLength(106)]
+            : [new GridLength(42), new GridLength(66), new GridLength(100), new GridLength(66), new GridLength(250), new GridLength(132), new GridLength(84)];
+        for (var i = 0; i < widths.Length; i++)
+            table.Columns[i].Width = widths[i];
         foreach (var s in lot.Slots)
         {
             var status = s.IsInvalid ? "利用不可" : s.IsVacant ? "空き" : "使用中";
+            var building = s.IsInvalid || s.BuildingId.Length == 0 ? "" : buildingNames.GetValueOrDefault(s.BuildingId, "");
             AddRow(table, [
                 s.No.ToString(),
                 status,
+                building,
+                s.IsInvalid ? "" : s.RoomNo,
                 s.IsInvalid ? "" : s.Occupant,
                 s.IsInvalid ? "" : s.CarNo,
-            ]);
+                s.IsInvalid ? "" : s.StartDate,
+            ], management);
         }
         section.Blocks.Add(table);
         return section;
     }
 
-    static FlowDocument NewDoc(string? title = null)
+    // 管理用は文字を約1.4倍にし、行の上下を広げて手書きできる余白を作る。用紙は提出用と同じ A4 縦。
+    const double ManagementScale = 1.4;
+
+    static double Size(double size, bool management) => management ? Math.Round(size * ManagementScale, 1) : size;
+
+    static FlowDocument NewDoc(string? title = null, bool management = false)
     {
         var doc = new FlowDocument
         {
@@ -247,8 +284,10 @@ public sealed class PrintService
             FontSize = 12,
             PagePadding = new Thickness(24),
         };
+        if (management)
+            doc.FontSize = Size(12, true);
         if (title is not null)
-            doc.Blocks.Add(P(title, 18, FontWeights.Bold));
+            doc.Blocks.Add(P(title, Size(18, management), FontWeights.Bold));
         return doc;
     }
 
@@ -260,7 +299,7 @@ public sealed class PrintService
         Margin = new Thickness(0, 0, 0, bottom),
     };
 
-    static Table Table(string[] headers)
+    static Table Table(string[] headers, bool management = false)
     {
         var table = new Table { CellSpacing = 0 };
         foreach (var _ in headers)
@@ -269,33 +308,44 @@ public sealed class PrintService
         table.RowGroups.Add(group);
         var hr = new TableRow();
         foreach (var h in headers)
-            hr.Cells.Add(Cell(h, true));
+            hr.Cells.Add(Cell(h, true, management));
         group.Rows.Add(hr);
         return table;
     }
 
-    static void AddRow(Table table, string[] cells)
+    static void AddRow(Table table, string[] cells, bool management = false)
     {
         var row = new TableRow();
-        foreach (var c in cells) row.Cells.Add(Cell(c, false));
+        foreach (var c in cells) row.Cells.Add(Cell(c, false, management));
         table.RowGroups[0].Rows.Add(row);
     }
 
-    static TableCell Cell(string text, bool header) => new(new Paragraph(new Run(text)) { Margin = new Thickness(2) })
+    static TableCell Cell(string text, bool header, bool management = false) => new(new Paragraph(new Run(text)) { Margin = new Thickness(2) })
     {
         BorderBrush = Brushes.Gray,
         BorderThickness = new Thickness(0.5),
-        Padding = new Thickness(4, 2, 4, 2),
+        Padding = management ? new Thickness(4, 9, 4, 9) : new Thickness(4, 2, 4, 2),
         FontWeight = header ? FontWeights.Bold : FontWeights.Normal,
         Background = header ? new SolidColorBrush(Color.FromRgb(0xE8, 0xE4, 0xD4)) : Brushes.White,
     };
 
 
+    // A4 帳票用。プレビュー下部で「提出用」「管理用」を切り替えられるようにする。
+    static void PreviewAndPrint(Func<bool, FlowDocument> build, string description)
+    {
+        var settings = PathService.LoadSettings();
+        var management = settings.PrintManagementMode;
+        var doc = build(management);
+        PreviewAndPrint(doc, description, null, null, build, management);
+    }
+
     static void PreviewAndPrint(
         FlowDocument doc,
         string description,
         double? widthMm = null,
-        double? heightMm = null)
+        double? heightMm = null,
+        Func<bool, FlowDocument>? build = null,
+        bool management = false)
     {
         // 封筒は指定サイズ、通常帳票はA4縦でプレビューする
         var width = widthMm is { } wmm ? Mm(wmm) : Mm(210);
@@ -336,6 +386,50 @@ public sealed class PrintService
             HorizontalAlignment = HorizontalAlignment.Right,
             Margin = new Thickness(8, 0, 8, 8),
         };
+        if (build is not null)
+        {
+            var submitChoice = new RadioButton
+            {
+                Content = "提出用",
+                GroupName = "PrintMode",
+                IsChecked = !management,
+                VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(6, 0, 12, 0),
+                FontSize = 16,
+            };
+            var managementChoice = new RadioButton
+            {
+                Content = "管理用（大きい文字）",
+                GroupName = "PrintMode",
+                IsChecked = management,
+                VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(0, 0, 12, 0),
+                FontSize = 16,
+            };
+            void SwitchMode(bool next)
+            {
+                if (next == management) return;
+                management = next;
+                doc = build(management);
+                doc.Background = Brushes.White;
+                ConfigurePage(doc, width, height);
+                viewer.Document = doc;
+                try
+                {
+                    var saved = PathService.LoadSettings();
+                    saved.PrintManagementMode = management;
+                    PathService.SaveSettings(saved);
+                }
+                catch (Exception)
+                {
+                    // 設定を保存できなくても、今回のプレビューの切り替えはそのまま使える
+                }
+            }
+            submitChoice.Checked += (_, _) => SwitchMode(false);
+            managementChoice.Checked += (_, _) => SwitchMode(true);
+            buttons.Children.Add(submitChoice);
+            buttons.Children.Add(managementChoice);
+        }
         buttons.Children.Add(printButton);
         buttons.Children.Add(closeButton);
 

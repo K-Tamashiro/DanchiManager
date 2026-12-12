@@ -3,6 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="clr-namespace:DanchiManager.ViewModels"
         xmlns:c="clr-namespace:DanchiManager.Converters"
+        xmlns:v="clr-namespace:DanchiManager.Views"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         mc:Ignorable="d"
@@ -16,11 +17,119 @@
         Background="#6A7A8A">
   <Window.Resources>
     <c:RoomRowWidthConverter x:Key="RoomRowWidth"/>
+    <!-- 横に続きの部屋があるときに重ねて出す丸い移動ボタン。普段から見える濃さにし、マウスを乗せると明るく浮き上がる -->
+    <Style x:Key="CarouselButton" TargetType="Button">
+      <Setter Property="Width" Value="76"/>
+      <Setter Property="Height" Value="76"/>
+      <Setter Property="FontSize" Value="34"/>
+      <Setter Property="FontWeight" Value="Bold"/>
+      <Setter Property="Foreground" Value="White"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Grid>
+              <Ellipse x:Name="circle" Fill="#E6103A70" Stroke="White" StrokeThickness="4">
+                <Ellipse.Effect>
+                  <DropShadowEffect BlurRadius="8" ShadowDepth="2" Opacity="0.45"/>
+                </Ellipse.Effect>
+              </Ellipse>
+              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,0,0,2"/>
+            </Grid>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="circle" Property="Fill" Value="#2F7FE0"/>
+                <Setter TargetName="circle" Property="StrokeThickness" Value="5"/>
+                <Setter TargetName="circle" Property="Effect">
+                  <Setter.Value>
+                    <DropShadowEffect BlurRadius="18" ShadowDepth="0" Opacity="0.9" Color="#BFE0FF"/>
+                  </Setter.Value>
+                </Setter>
+              </Trigger>
+              <Trigger Property="IsPressed" Value="True">
+                <Setter TargetName="circle" Property="Fill" Value="#0A2A58"/>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+
+    <!-- 右パネルの集計バナー。選択棟は淡い色の行、全棟合計は濃い色の行にして区別する -->
+    <Style x:Key="StatRowLight" TargetType="Border">
+      <Setter Property="Height" Value="30"/>
+      <Setter Property="Margin" Value="0,0,0,3"/>
+      <Setter Property="CornerRadius" Value="6"/>
+      <Setter Property="BorderBrush" Value="#D8D0BC"/>
+      <Setter Property="BorderThickness" Value="1"/>
+    </Style>
+    <Style x:Key="StatRowDark" TargetType="Border">
+      <Setter Property="Height" Value="30"/>
+      <Setter Property="Margin" Value="0,0,0,3"/>
+      <Setter Property="CornerRadius" Value="6"/>
+      <Setter Property="Background" Value="#2E3A45"/>
+      <Setter Property="BorderBrush" Value="#1E2830"/>
+      <Setter Property="BorderThickness" Value="1"/>
+    </Style>
+    <Style x:Key="StatIconTile" TargetType="Border">
+      <Setter Property="Width" Value="24"/>
+      <Setter Property="Height" Value="24"/>
+      <Setter Property="CornerRadius" Value="5"/>
+      <Setter Property="VerticalAlignment" Value="Center"/>
+      <Setter Property="HorizontalAlignment" Value="Left"/>
+      <Setter Property="Margin" Value="7,0,0,0"/>
+    </Style>
+    <Style x:Key="StatIcon" TargetType="Path">
+      <Setter Property="Width" Value="16"/>
+      <Setter Property="Height" Value="16"/>
+      <Setter Property="Stretch" Value="Uniform"/>
+      <Setter Property="HorizontalAlignment" Value="Center"/>
+      <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+    <Style x:Key="StatLabelLight" TargetType="TextBlock">
+      <Setter Property="FontWeight" Value="Bold"/>
+      <Setter Property="Foreground" Value="#1E2A32"/>
+      <Setter Property="VerticalAlignment" Value="Center"/>
+      <Setter Property="Margin" Value="8,0,4,0"/>
+    </Style>
+    <Style x:Key="StatLabelDark" TargetType="TextBlock" BasedOn="{StaticResource StatLabelLight}">
+      <Setter Property="Foreground" Value="#F6E3A1"/>
+    </Style>
+    <Style x:Key="StatValueBox" TargetType="Border">
+      <Setter Property="Background" Value="#0F5560"/>
+      <Setter Property="CornerRadius" Value="4"/>
+      <Setter Property="Margin" Value="0,3,4,3"/>
+      <Setter Property="Padding" Value="4,0,6,0"/>
+    </Style>
+    <Style x:Key="StatValueText" TargetType="TextBlock">
+      <Setter Property="Foreground" Value="White"/>
+      <Setter Property="FontWeight" Value="Bold"/>
+      <Setter Property="HorizontalAlignment" Value="Right"/>
+      <Setter Property="VerticalAlignment" Value="Center"/>
+      <Setter Property="FontSize" Value="{Binding UiFontSize, Converter={StaticResource Scale}, ConverterParameter=1.25}"/>
+    </Style>
+    <Style x:Key="StatUnitLight" TargetType="TextBlock">
+      <Setter Property="FontWeight" Value="Bold"/>
+      <Setter Property="Foreground" Value="#5A4A10"/>
+      <Setter Property="VerticalAlignment" Value="Center"/>
+      <Setter Property="HorizontalAlignment" Value="Center"/>
+    </Style>
+    <Style x:Key="StatUnitDark" TargetType="TextBlock" BasedOn="{StaticResource StatUnitLight}">
+      <Setter Property="Foreground" Value="#F6E3A1"/>
+    </Style>
+
+    <!-- 集計アイコン（24x24 の図形） -->
+    <Geometry x:Key="IconHouse">M12,2 L23,12 L20,12 L20,22 L14,22 L14,15 L10,15 L10,22 L4,22 L4,12 L1,12 Z</Geometry>
+    <Geometry x:Key="IconHospital">M3,3 H21 V22 H3 Z M10.5,6 H13.5 V9.5 H17 V12.5 H13.5 V16 H10.5 V12.5 H7 V9.5 H10.5 Z M10,18 H14 V22 H10 Z</Geometry>
+    <Geometry x:Key="IconPeople">M8,3 A3.5,3.5 0 1 1 8,10 A3.5,3.5 0 1 1 8,3 Z M16.5,5 A3,3 0 1 1 16.5,11 A3,3 0 1 1 16.5,5 Z M1.5,21 C1.5,13.5 14.5,13.5 14.5,21 Z M15,21 C15,15.5 22.5,15 22.5,21 Z</Geometry>
+    <Geometry x:Key="IconScooter">M2,15 A4,4 0 1 0 10,15 A4,4 0 1 0 2,15 Z M4.5,15 A1.5,1.5 0 1 1 7.5,15 A1.5,1.5 0 1 1 4.5,15 Z M15,15 A4,4 0 1 0 23,15 A4,4 0 1 0 15,15 Z M17.5,15 A1.5,1.5 0 1 1 20.5,15 A1.5,1.5 0 1 1 17.5,15 Z M6,16 L9,16 L12,11 L18,11 L19.5,16 L17,16 C16,12.5 12,13 10.5,16 Z M17,3 L21,3 L21,5 L19.3,5 L20.5,11 L18.5,11.5 Z M4,11 L12,11 L12,14 L4,14 Z</Geometry>
+    <Geometry x:Key="IconBicycle">M1.5,15.5 A4.5,4.5 0 1 0 10.5,15.5 A4.5,4.5 0 1 0 1.5,15.5 Z M3.5,15.5 A2.5,2.5 0 1 1 8.5,15.5 A2.5,2.5 0 1 1 3.5,15.5 Z M13.5,15.5 A4.5,4.5 0 1 0 22.5,15.5 A4.5,4.5 0 1 0 13.5,15.5 Z M15.5,15.5 A2.5,2.5 0 1 1 20.5,15.5 A2.5,2.5 0 1 1 15.5,15.5 Z M6,15.5 L10.5,8 L16,15.5 L11,15.5 L10.5,8 M10.5,8 L15,8 M16,15.5 L14.5,5.5 L18,5.5</Geometry>
+    <Geometry x:Key="IconCar">M2,12 L4.5,6.5 C5,5.5 5.8,5 7,5 L16.5,5 C17.7,5 18.5,5.5 19,6.5 L21.5,12 L22,12.5 L22,17.5 L20,17.5 A2.5,2.5 0 0 1 15,17.5 L9,17.5 A2.5,2.5 0 0 1 4,17.5 L2,17.5 Z M6.3,11.5 L7.6,7.5 L11,7.5 L11,11.5 Z M13,7.5 L16,7.5 L17.6,11.5 L13,11.5 Z</Geometry>
     <DataTemplate x:Key="RoomCardTemplate" DataType="{x:Type vm:RoomCardViewModel}">
       <Button Command="{Binding DataContext.OpenRoomCommand, RelativeSource={RelativeSource AncestorType=Window}}"
               CommandParameter="{Binding}"
               Margin="2" Padding="0" BorderThickness="0" MinWidth="174"
-              IsEnabled="{Binding HasRoom}">
+              IsEnabled="{Binding IsClickable}">
         <Button.Template>
           <ControlTemplate TargetType="Button">
             <Border x:Name="card" CornerRadius="4" BorderThickness="2">
@@ -40,7 +149,12 @@
                 <DropShadowEffect BlurRadius="3" ShadowDepth="1" Opacity="0.3"/>
               </Border.Effect>
               <Grid>
-                <Border Background="#C8C8C8" Visibility="{Binding IsPlaceholder, Converter={StaticResource BoolVis}}"/>
+                <Border Background="#C8C8C8" Visibility="{Binding IsPlaceholder, Converter={StaticResource BoolVis}}">
+                  <!-- 割り当て無し枠の表示文字。枠の大きさに収まるよう縮めて中央に出す -->
+                  <Viewbox Stretch="Uniform" StretchDirection="DownOnly" Margin="6,4">
+                    <TextBlock Text="{Binding SlotLabel}" FontWeight="Bold" Foreground="Black" TextAlignment="Center" FontSize="44"/>
+                  </Viewbox>
+                </Border>
                 <DockPanel Visibility="{Binding HasRoom, Converter={StaticResource BoolVis}}">
                   <Border DockPanel.Dock="Top" Padding="4,2">
                     <Border.Background>
@@ -53,6 +167,24 @@
                     <DockPanel>
                       <Border Background="#1A8898" CornerRadius="2" Padding="6,1" Margin="0,0,6,0">
                         <TextBlock Text="{Binding Room.RoomNo}" Foreground="White" FontWeight="Bold"/>
+                      </Border>
+                      <Border DockPanel.Dock="Right" CornerRadius="3" Padding="5,0" Margin="4,0,0,0" VerticalAlignment="Center"
+                              Visibility="{Binding Room.Layout, Converter={StaticResource NonEmptyVis}}">
+                        <Border.Style>
+                          <Style TargetType="Border">
+                            <Setter Property="Background" Value="#1F4E8C"/>
+                            <Style.Triggers>
+                              <DataTrigger Binding="{Binding Room.Layout}" Value="2DK">
+                                <Setter Property="Background" Value="#1E6B3A"/>
+                              </DataTrigger>
+                              <DataTrigger Binding="{Binding Room.Layout}" Value="2K">
+                                <Setter Property="Background" Value="#6A3D9A"/>
+                              </DataTrigger>
+                            </Style.Triggers>
+                          </Style>
+                        </Border.Style>
+                        <TextBlock Text="{Binding Room.Layout}" Foreground="White" FontWeight="Bold"
+                                   FontSize="{Binding DataContext.UiFontSize, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource Scale}, ConverterParameter=0.85}"/>
                       </Border>
                       <TextBlock Text="入院" DockPanel.Dock="Right" FontWeight="Bold"
                                  Foreground="#7A1028" VerticalAlignment="Center"
@@ -161,10 +293,21 @@
     </Border>
 
     <Border DockPanel.Dock="Right" Width="280" Background="{StaticResource FaceBrush}" Padding="8">
-      <DockPanel>
-        <Button DockPanel.Dock="Top" Style="{StaticResource ExitButton}" Height="52"
+      <Grid>
+        <Grid.RowDefinitions>
+          <RowDefinition Height="Auto"/>
+          <RowDefinition Height="Auto"/>
+          <RowDefinition Height="Auto"/>
+          <RowDefinition Height="Auto"/>
+          <RowDefinition Height="Auto"/>
+          <RowDefinition Height="Auto"/>
+          <RowDefinition Height="*"/>
+          <RowDefinition Height="Auto"/>
+          <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+        <Button Grid.Row="0" Style="{StaticResource ExitButton}" Height="52"
                 Command="{Binding ExitCommand}" Content="終了" Margin="0,0,0,4"/>
-        <StackPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+        <StackPanel Grid.Row="1" Margin="0,0,0,8">
           <TextBlock Text="文字サイズ" FontWeight="Bold" Margin="0,0,0,2"/>
           <UniformGrid Columns="3">
             <Button Content="小" Command="{Binding SetFontSmallCommand}">
@@ -205,7 +348,7 @@
             </Button>
           </UniformGrid>
         </StackPanel>
-        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,4">
+        <DockPanel Grid.Row="2" Margin="0,0,0,4">
           <Button DockPanel.Dock="Right" Style="{StaticResource WinButton}" Command="{Binding OpenSettingsCommand}"
                   Content="⚙" FontSize="22" Padding="4,0" Width="36" ToolTip="設定" AutomationProperties.Name="設定"/>
           <StackPanel Orientation="Horizontal">
@@ -213,39 +356,299 @@
             <Button Style="{StaticResource GoldButton}" Command="{Binding NextBuildingCommand}" Content="次の棟 ＞" Padding="8,2"/>
           </StackPanel>
         </DockPanel>
-        <ComboBox DockPanel.Dock="Top" ItemsSource="{Binding Buildings}"
+        <ComboBox Grid.Row="3" ItemsSource="{Binding Buildings}"
                   SelectedItem="{Binding SelectedBuilding, Mode=TwoWay}"
                   DisplayMemberPath="Name" Margin="0,0,0,8"
                   FontWeight="Bold" MinHeight="52" Height="52"
                   VerticalContentAlignment="Center"
                   FontSize="{Binding UiFontSize, Converter={StaticResource Scale}, ConverterParameter=1.55}"/>
 
-        <TextBlock DockPanel.Dock="Top" Text="選択棟" FontWeight="Bold" Margin="0,0,0,4"/>
-        <Border DockPanel.Dock="Top" Style="{StaticResource BevelBorder}" Padding="6" Background="#F4F0E0" Margin="0,0,0,8">
-          <StackPanel>
-            <TextBlock Text="{Binding CurrentStats.Units, StringFormat='全戸  {0} 件'}"/>
-            <TextBlock Text="{Binding CurrentStats.Vacant, StringFormat='空き  {0} 件'}" Foreground="#107080"/>
-            <TextBlock Text="{Binding CurrentStats.Hospital, StringFormat='入院  {0} 件'}" Foreground="#A03050"/>
-            <TextBlock Text="{Binding CurrentStats.People, StringFormat='住人  {0} 人'}"/>
-            <TextBlock Text="{Binding CurrentStats.Bikes, StringFormat='バイク  {0} 台'}"/>
-            <TextBlock Text="{Binding CurrentStats.Bicycles, StringFormat='自転車  {0} 台'}"/>
-          </StackPanel>
-        </Border>
+        <TextBlock Grid.Row="5" Text="選択棟" FontWeight="Bold" Margin="2,0,0,4"/>
 
-        <TextBlock DockPanel.Dock="Top" Text="全棟合計" FontWeight="Bold" Foreground="#2040A0" HorizontalAlignment="Center" Margin="0,0,0,4"/>
-        <Border DockPanel.Dock="Top" Style="{StaticResource BevelBorder}" Padding="6" Background="#F4F0E0" Margin="0,0,0,8">
-          <StackPanel>
-            <TextBlock Text="{Binding AllStats.Units, StringFormat='全戸  {0} 件'}"/>
-            <TextBlock Text="{Binding AllStats.Vacant, StringFormat='空き  {0} 件'}"/>
-            <TextBlock Text="{Binding AllStats.Hospital, StringFormat='入院  {0} 件'}"/>
-            <TextBlock Text="{Binding AllStats.People, StringFormat='住人  {0} 人'}"/>
-            <TextBlock Text="{Binding AllStats.Bikes, StringFormat='バイク  {0} 台'}"/>
-            <TextBlock Text="{Binding AllStats.Bicycles, StringFormat='自転車  {0} 台'}"/>
-            <TextBlock Text="{Binding ParkingOccupied, StringFormat='駐車場  {0} 台'}"/>
+        <!-- 集計バナー。高さが足りないときは全体を縮めて、下のボタンを画面外に押し出さない -->
+        <StackPanel x:Name="StatsPanel" Grid.Row="6" SizeChanged="OnStatsPanelSizeChanged">
+          <StackPanel Margin="0,0,0,6">
+          <Border Style="{StaticResource StatRowLight}" Background="#FCEBDD">
+            <Grid>
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="36"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="70"/>
+                <ColumnDefinition Width="26"/>
+              </Grid.ColumnDefinitions>
+              <Border Style="{StaticResource StatIconTile}" Background="#F6D9BE">
+              <Path Style="{StaticResource StatIcon}" Fill="#D2691E" Data="{StaticResource IconHouse}"/>
+              </Border>
+              <TextBlock Grid.Column="1" Style="{StaticResource StatLabelLight}" Text="全戸"/>
+              <Border Grid.Column="2" Style="{StaticResource StatValueBox}">
+                <TextBlock Style="{StaticResource StatValueText}" Text="{Binding CurrentStats.Units}"/>
+              </Border>
+              <TextBlock Grid.Column="3" Style="{StaticResource StatUnitLight}" Text="件"/>
+            </Grid>
+          </Border>
+          <Border Style="{StaticResource StatRowLight}" Background="#E6EFF9">
+            <Grid>
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="36"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="70"/>
+                <ColumnDefinition Width="26"/>
+              </Grid.ColumnDefinitions>
+              <Border Style="{StaticResource StatIconTile}" Background="#D3E2F3">
+              <Path Style="{StaticResource StatIcon}" Fill="#3D6FA8" Data="{StaticResource IconHouse}"/>
+              </Border>
+              <TextBlock Grid.Column="1" Style="{StaticResource StatLabelLight}" Text="空き"/>
+              <Border Grid.Column="2" Style="{StaticResource StatValueBox}">
+                <TextBlock Style="{StaticResource StatValueText}" Text="{Binding CurrentStats.Vacant}"/>
+              </Border>
+              <TextBlock Grid.Column="3" Style="{StaticResource StatUnitLight}" Text="件"/>
+            </Grid>
+          </Border>
+          <Border Style="{StaticResource StatRowLight}" Background="#FBE7EE">
+            <Grid>
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="36"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="70"/>
+                <ColumnDefinition Width="26"/>
+              </Grid.ColumnDefinitions>
+              <Border Style="{StaticResource StatIconTile}" Background="#F6D3DF">
+              <Grid>
+              <Path Style="{StaticResource StatIcon}" Fill="#B5476A" Data="{StaticResource IconHospital}"/>
+              <Path Style="{StaticResource StatIcon}" Fill="#FFFFFF" Data="M10.5,6 H13.5 V9.5 H17 V12.5 H13.5 V16 H10.5 V12.5 H7 V9.5 H10.5 Z"/>
+              </Grid>
+              </Border>
+              <TextBlock Grid.Column="1" Style="{StaticResource StatLabelLight}" Text="入院"/>
+              <Border Grid.Column="2" Style="{StaticResource StatValueBox}">
+                <TextBlock Style="{StaticResource StatValueText}" Text="{Binding CurrentStats.Hospital}"/>
+              </Border>
+              <TextBlock Grid.Column="3" Style="{StaticResource StatUnitLight}" Text="件"/>
+            </Grid>
+          </Border>
+          <Border Style="{StaticResource StatRowLight}" Background="#F5E8F6">
+            <Grid>
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="36"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="70"/>
+                <ColumnDefinition Width="26"/>
+              </Grid.ColumnDefinitions>
+              <Border Style="{StaticResource StatIconTile}" Background="#EBD6EE">
+              <Path Style="{StaticResource StatIcon}" Fill="#8E44AD" Data="{StaticResource IconPeople}"/>
+              </Border>
+              <TextBlock Grid.Column="1" Style="{StaticResource StatLabelLight}" Text="住人"/>
+              <Border Grid.Column="2" Style="{StaticResource StatValueBox}">
+                <TextBlock Style="{StaticResource StatValueText}" Text="{Binding CurrentStats.People}"/>
+              </Border>
+              <TextBlock Grid.Column="3" Style="{StaticResource StatUnitLight}" Text="人"/>
+            </Grid>
+          </Border>
+          <Border Style="{StaticResource StatRowLight}" Background="#E8F5E6">
+            <Grid>
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="36"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="70"/>
+                <ColumnDefinition Width="26"/>
+              </Grid.ColumnDefinitions>
+              <Border Style="{StaticResource StatIconTile}" Background="#D6ECD3">
+              <Path Style="{StaticResource StatIcon}" Fill="#2E8B57" Data="{StaticResource IconScooter}"/>
+              </Border>
+              <TextBlock Grid.Column="1" Style="{StaticResource StatLabelLight}" Text="バイク"/>
+              <Border Grid.Column="2" Style="{StaticResource StatValueBox}">
+                <TextBlock Style="{StaticResource StatValueText}" Text="{Binding CurrentStats.Bikes}"/>
+              </Border>
+              <TextBlock Grid.Column="3" Style="{StaticResource StatUnitLight}" Text="台"/>
+            </Grid>
+          </Border>
+          <Border Style="{StaticResource StatRowLight}" Background="#FCF3DC">
+            <Grid>
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="36"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="70"/>
+                <ColumnDefinition Width="26"/>
+              </Grid.ColumnDefinitions>
+              <Border Style="{StaticResource StatIconTile}" Background="#F8E7B8">
+              <Path Style="{StaticResource StatIcon}" Fill="Transparent" Stroke="#B8860B" StrokeThickness="1.6" Data="{StaticResource IconBicycle}"/>
+              </Border>
+              <TextBlock Grid.Column="1" Style="{StaticResource StatLabelLight}" Text="自転車"/>
+              <Border Grid.Column="2" Style="{StaticResource StatValueBox}">
+                <TextBlock Style="{StaticResource StatValueText}" Text="{Binding CurrentStats.Bicycles}"/>
+              </Border>
+              <TextBlock Grid.Column="3" Style="{StaticResource StatUnitLight}" Text="台"/>
+            </Grid>
+          </Border>
+          <Border Style="{StaticResource StatRowLight}" Background="#FBE7EE">
+            <Grid>
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="36"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="70"/>
+                <ColumnDefinition Width="26"/>
+              </Grid.ColumnDefinitions>
+              <Border Style="{StaticResource StatIconTile}" Background="#F6D3DF">
+              <Path Style="{StaticResource StatIcon}" Fill="#1F6F8B" Data="{StaticResource IconCar}"/>
+              </Border>
+              <TextBlock Grid.Column="1" Style="{StaticResource StatLabelLight}" Text="駐車場"/>
+              <Border Grid.Column="2" Style="{StaticResource StatValueBox}">
+                <TextBlock Style="{StaticResource StatValueText}" Text="{Binding ParkingForBuilding}"/>
+              </Border>
+              <TextBlock Grid.Column="3" Style="{StaticResource StatUnitLight}" Text="台"/>
+            </Grid>
+          </Border>
           </StackPanel>
-        </Border>
 
-        <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal">
+          <Grid Margin="0,2,0,6">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition/>
+              <ColumnDefinition Width="Auto"/>
+              <ColumnDefinition/>
+            </Grid.ColumnDefinitions>
+            <Border Height="2" Background="#7FC8D8" VerticalAlignment="Center" Margin="0,0,8,0"/>
+            <TextBlock Grid.Column="1" Text="全棟合計" FontWeight="Bold" Foreground="#0E6F86"
+                       FontSize="{Binding UiFontSize, Converter={StaticResource Scale}, ConverterParameter=1.2}"/>
+            <Border Grid.Column="2" Height="2" Background="#7FC8D8" VerticalAlignment="Center" Margin="8,0,0,0"/>
+          </Grid>
+          <StackPanel>
+          <Border Style="{StaticResource StatRowDark}">
+            <Grid>
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="36"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="70"/>
+                <ColumnDefinition Width="26"/>
+              </Grid.ColumnDefinitions>
+              <Border Style="{StaticResource StatIconTile}" Background="#F6D9BE">
+              <Path Style="{StaticResource StatIcon}" Fill="#D2691E" Data="{StaticResource IconHouse}"/>
+              </Border>
+              <TextBlock Grid.Column="1" Style="{StaticResource StatLabelDark}" Text="全戸"/>
+              <Border Grid.Column="2" Style="{StaticResource StatValueBox}">
+                <TextBlock Style="{StaticResource StatValueText}" Text="{Binding AllStats.Units}"/>
+              </Border>
+              <TextBlock Grid.Column="3" Style="{StaticResource StatUnitDark}" Text="件"/>
+            </Grid>
+          </Border>
+          <Border Style="{StaticResource StatRowDark}">
+            <Grid>
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="36"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="70"/>
+                <ColumnDefinition Width="26"/>
+              </Grid.ColumnDefinitions>
+              <Border Style="{StaticResource StatIconTile}" Background="#D3E2F3">
+              <Path Style="{StaticResource StatIcon}" Fill="#3D6FA8" Data="{StaticResource IconHouse}"/>
+              </Border>
+              <TextBlock Grid.Column="1" Style="{StaticResource StatLabelDark}" Text="空き"/>
+              <Border Grid.Column="2" Style="{StaticResource StatValueBox}">
+                <TextBlock Style="{StaticResource StatValueText}" Text="{Binding AllStats.Vacant}"/>
+              </Border>
+              <TextBlock Grid.Column="3" Style="{StaticResource StatUnitDark}" Text="件"/>
+            </Grid>
+          </Border>
+          <Border Style="{StaticResource StatRowDark}">
+            <Grid>
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="36"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="70"/>
+                <ColumnDefinition Width="26"/>
+              </Grid.ColumnDefinitions>
+              <Border Style="{StaticResource StatIconTile}" Background="#F6D3DF">
+              <Grid>
+              <Path Style="{StaticResource StatIcon}" Fill="#B5476A" Data="{StaticResource IconHospital}"/>
+              <Path Style="{StaticResource StatIcon}" Fill="#FFFFFF" Data="M10.5,6 H13.5 V9.5 H17 V12.5 H13.5 V16 H10.5 V12.5 H7 V9.5 H10.5 Z"/>
+              </Grid>
+              </Border>
+              <TextBlock Grid.Column="1" Style="{StaticResource StatLabelDark}" Text="入院"/>
+              <Border Grid.Column="2" Style="{StaticResource StatValueBox}">
+                <TextBlock Style="{StaticResource StatValueText}" Text="{Binding AllStats.Hospital}"/>
+              </Border>
+              <TextBlock Grid.Column="3" Style="{StaticResource StatUnitDark}" Text="件"/>
+            </Grid>
+          </Border>
+          <Border Style="{StaticResource StatRowDark}">
+            <Grid>
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="36"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="70"/>
+                <ColumnDefinition Width="26"/>
+              </Grid.ColumnDefinitions>
+              <Border Style="{StaticResource StatIconTile}" Background="#EBD6EE">
+              <Path Style="{StaticResource StatIcon}" Fill="#8E44AD" Data="{StaticResource IconPeople}"/>
+              </Border>
+              <TextBlock Grid.Column="1" Style="{StaticResource StatLabelDark}" Text="住人"/>
+              <Border Grid.Column="2" Style="{StaticResource StatValueBox}">
+                <TextBlock Style="{StaticResource StatValueText}" Text="{Binding AllStats.People}"/>
+              </Border>
+              <TextBlock Grid.Column="3" Style="{StaticResource StatUnitDark}" Text="人"/>
+            </Grid>
+          </Border>
+          <Border Style="{StaticResource StatRowDark}">
+            <Grid>
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="36"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="70"/>
+                <ColumnDefinition Width="26"/>
+              </Grid.ColumnDefinitions>
+              <Border Style="{StaticResource StatIconTile}" Background="#D6ECD3">
+              <Path Style="{StaticResource StatIcon}" Fill="#2E8B57" Data="{StaticResource IconScooter}"/>
+              </Border>
+              <TextBlock Grid.Column="1" Style="{StaticResource StatLabelDark}" Text="バイク"/>
+              <Border Grid.Column="2" Style="{StaticResource StatValueBox}">
+                <TextBlock Style="{StaticResource StatValueText}" Text="{Binding AllStats.Bikes}"/>
+              </Border>
+              <TextBlock Grid.Column="3" Style="{StaticResource StatUnitDark}" Text="台"/>
+            </Grid>
+          </Border>
+          <Border Style="{StaticResource StatRowDark}">
+            <Grid>
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="36"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="70"/>
+                <ColumnDefinition Width="26"/>
+              </Grid.ColumnDefinitions>
+              <Border Style="{StaticResource StatIconTile}" Background="#F8E7B8">
+              <Path Style="{StaticResource StatIcon}" Fill="Transparent" Stroke="#B8860B" StrokeThickness="1.6" Data="{StaticResource IconBicycle}"/>
+              </Border>
+              <TextBlock Grid.Column="1" Style="{StaticResource StatLabelDark}" Text="自転車"/>
+              <Border Grid.Column="2" Style="{StaticResource StatValueBox}">
+                <TextBlock Style="{StaticResource StatValueText}" Text="{Binding AllStats.Bicycles}"/>
+              </Border>
+              <TextBlock Grid.Column="3" Style="{StaticResource StatUnitDark}" Text="台"/>
+            </Grid>
+          </Border>
+          <Border Style="{StaticResource StatRowDark}">
+            <Grid>
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="36"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="70"/>
+                <ColumnDefinition Width="26"/>
+              </Grid.ColumnDefinitions>
+              <Border Style="{StaticResource StatIconTile}" Background="#D2E6EA">
+              <Path Style="{StaticResource StatIcon}" Fill="#1F6F8B" Data="{StaticResource IconCar}"/>
+              </Border>
+              <TextBlock Grid.Column="1" Style="{StaticResource StatLabelDark}" Text="駐車場"/>
+              <Border Grid.Column="2" Style="{StaticResource StatValueBox}">
+                <TextBlock Style="{StaticResource StatValueText}" Text="{Binding ParkingOccupied}"/>
+              </Border>
+              <TextBlock Grid.Column="3" Style="{StaticResource StatUnitDark}" Text="台"/>
+            </Grid>
+          </Border>
+          </StackPanel>
+        </StackPanel>
+
+        <UniformGrid Grid.Row="7" Columns="3" Margin="0,0,0,8">
+          <Button Style="{StaticResource WinButton}" Command="{Binding ChangeDatabaseCommand}" Content="データ保存先"/>
+          <Button Style="{StaticResource WinButton}" Command="{Binding BackupCommand}" Content="バックアップ"/>
+          <Button Style="{StaticResource WinButton}" Command="{Binding ExportCsvCommand}" Content="CSV出力"/>
+        </UniformGrid>
+        <StackPanel Grid.Row="8" Orientation="Horizontal">
           <Button Style="{StaticResource WinButton}" Command="{Binding EditBuildingCommand}"
                   IsEnabled="{Binding Locked, Converter={StaticResource NotBool}}"
                   Content="棟編集"/>
@@ -254,40 +657,50 @@
           <CheckBox Content="ロック" IsChecked="{Binding Locked, Mode=OneWay}"
                     Command="{Binding ToggleLockCommand}" VerticalAlignment="Center" Margin="8,0,0,0"/>
         </StackPanel>
-        <UniformGrid DockPanel.Dock="Bottom" Columns="3" Margin="0,0,0,8">
-          <Button Style="{StaticResource WinButton}" Command="{Binding ChangeDatabaseCommand}" Content="データ保存先"/>
-          <Button Style="{StaticResource WinButton}" Command="{Binding BackupCommand}" Content="バックアップ"/>
-          <Button Style="{StaticResource WinButton}" Command="{Binding ExportCsvCommand}" Content="CSV出力"/>
-        </UniformGrid>
-        <TextBlock/>
-      </DockPanel>
+      </Grid>
     </Border>
 
-    <ScrollViewer x:Name="RoomScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"
-                  Background="#B8B8B8" Margin="3">
+    <Grid x:Name="RoomArea" Margin="3">
+    <ScrollViewer x:Name="RoomScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Hidden"
+                  Background="#B8B8B8" ScrollChanged="OnRoomScrollChanged" SizeChanged="OnRoomScrollSizeChanged">
       <Grid MinHeight="{Binding ViewportHeight, ElementName=RoomScroll}">
         <ItemsControl ItemsSource="{Binding FloorRows}" VerticalAlignment="Bottom">
           <ItemsControl.ItemTemplate>
             <DataTemplate DataType="{x:Type vm:FloorRowViewModel}">
               <ItemsControl ItemsSource="{Binding Cards}" Margin="0,1"
                             ItemTemplate="{StaticResource RoomCardTemplate}"
-                            Height="{Binding DataContext.FloorRowHeight, RelativeSource={RelativeSource AncestorType=Window}}">
+                            Height="{Binding RoomRowHeight, RelativeSource={RelativeSource AncestorType=Window}}">
                 <ItemsControl.Width>
                   <MultiBinding Converter="{StaticResource RoomRowWidth}">
                     <Binding Path="ViewportWidth" RelativeSource="{RelativeSource AncestorType=ScrollViewer}"/>
-                    <Binding Path="Cards.Count"/>
+                    <Binding Path="SlotCount"/>
                   </MultiBinding>
                 </ItemsControl.Width>
                 <ItemsControl.ItemsPanel>
                   <ItemsPanelTemplate>
-                    <UniformGrid Rows="1"/>
+                    <v:SlotRowPanel Columns="{Binding SlotCount}"/>
                   </ItemsPanelTemplate>
                 </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemContainerStyle>
+                  <Style TargetType="ContentPresenter">
+                    <Setter Property="v:SlotRowPanel.Column" Value="{Binding Column}"/>
+                    <Setter Property="v:SlotRowPanel.ColumnSpan" Value="{Binding ColumnSpan}"/>
+                  </Style>
+                </ItemsControl.ItemContainerStyle>
               </ItemsControl>
             </DataTemplate>
           </ItemsControl.ItemTemplate>
         </ItemsControl>
       </Grid>
     </ScrollViewer>
+      <Button x:Name="ScrollLeftButton" Style="{StaticResource CarouselButton}" Content="◀"
+              HorizontalAlignment="Left" VerticalAlignment="Center" Margin="10,0,0,0"
+              Visibility="Collapsed" Click="OnScrollLeftClick"
+              Focusable="False" IsTabStop="False" ToolTip="左の部屋を表示"/>
+      <Button x:Name="ScrollRightButton" Style="{StaticResource CarouselButton}" Content="▶"
+              HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,10,0"
+              Visibility="Collapsed" Click="OnScrollRightClick"
+              Focusable="False" IsTabStop="False" ToolTip="右の部屋を表示"/>
+    </Grid>
   </DockPanel>
 </Window>

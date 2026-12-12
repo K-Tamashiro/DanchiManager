@@ -19,6 +19,9 @@ public partial class RoomRecord : ObservableObject
     [ObservableProperty] private int _sortOrder;
     [ObservableProperty] private bool _member;
 
+    // 間取り。"" = 未設定、ほかは "3DK" / "2DK" / "2K"
+    [ObservableProperty] private string _layout = "";
+
     public RoomRecord Clone() => new()
     {
         BuildingName = BuildingName,
@@ -35,6 +38,7 @@ public partial class RoomRecord : ObservableObject
         UpdatedAt = UpdatedAt,
         SortOrder = SortOrder,
         Member = Member,
+        Layout = Layout,
     };
 
     public static RoomRecord Empty(string buildingName, string roomNo, int sortOrder) => new()

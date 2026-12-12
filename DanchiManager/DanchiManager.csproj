@@ -11,7 +11,7 @@
     <AssemblyName>DanchiManager</AssemblyName>
     <Product>団地管理マネージャー</Product>
     <Company>ZebraSoft</Company>
-    <Version>1.1.0</Version>
+    <Version>1.1.4</Version>
     <ApplicationTitle>団地管理</ApplicationTitle>
     <NeutralLanguage>ja-JP</NeutralLanguage>
     <SatelliteResourceLanguages>ja</SatelliteResourceLanguages>

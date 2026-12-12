@@ -19,6 +19,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
     [ObservableProperty] private BuildingStats _currentStats;
     [ObservableProperty] private BuildingStats _allStats;
     [ObservableProperty] private int _parkingOccupied;
+    [ObservableProperty] private int _parkingForBuilding;
     [ObservableProperty] private string _dbPathDisplay = "";
     [ObservableProperty] private double _uiFontSize = 16;
 
@@ -159,13 +160,15 @@ public partial class MainViewModel : ObservableObject, IDisposable
             .OrderByDescending(f => f.Level)
             .ToList();
         var cols = floors.Count == 0 ? 1 : Math.Max(1, floors.Max(f => f.Rooms.Count));
+        var labels = b is null ? [] : _db.LoadSlotLabels(b.Id);
         foreach (var floor in floors)
         {
-            var row = new FloorRowViewModel();
+            var row = new FloorRowViewModel { SlotCount = cols };
             for (var col = 0; col < cols; col++)
             {
-                var card = new RoomCardViewModel();
-                if (col < floor.Rooms.Count)
+                var card = new RoomCardViewModel { Column = col, FloorLevel = floor.Level };
+                // 空の部屋番号（駐輪場・集会所など）は右端の余りと同じ空き枠として表示し、割り当てできない
+                if (col < floor.Rooms.Count && floor.Rooms[col].Length > 0)
                 {
                     var no = floor.Rooms[col];
                     if (!map.TryGetValue(no, out var rec))
@@ -176,10 +179,21 @@ public partial class MainViewModel : ObservableObject, IDisposable
                 else
                 {
                     card.IsPlaceholder = true;
+                    card.IsUnassigned = col < floor.Rooms.Count;
+                }
+
+                // 連続する割り当て無し枠は、先頭のカードを広げて1つの枠として描く
+                var previous = row.Cards.LastOrDefault();
+                if (card.IsUnassigned && previous is { IsUnassigned: true })
+                {
+                    previous.ColumnSpan++;
+                    continue;
                 }
                 row.Cards.Add(card);
                 Slots.Add(card);
             }
+            foreach (var card in row.Cards.Where(c => c.IsUnassigned))
+                card.SlotLabel = SlotLabelFor(labels, floor, card.Column, card.ColumnSpan);
             FloorRows.Add(row);
         }
         RefreshStats();
@@ -189,12 +203,22 @@ public partial class MainViewModel : ObservableObject, IDisposable
     {
         CurrentStats = SelectedBuilding is null ? default : _db.Stats(SelectedBuilding.Name);
         AllStats = _db.Stats(null);
-        ParkingOccupied = _db.LoadLots().Sum(l => l.OccupiedCount);
+        var lots = _db.LoadLots();
+        ParkingOccupied = lots.Sum(l => l.OccupiedCount);
+        // 選択棟の部屋に紐付いた、使用中の駐車枠の数（全駐車場が対象）
+        var buildingId = SelectedBuilding?.Id ?? "";
+        ParkingForBuilding = buildingId.Length == 0 ? 0 : lots.SelectMany(l => l.Slots)
+            .Count(s => !s.IsInvalid && !s.IsVacant && s.BuildingId == buildingId && s.RoomNo.Length > 0);
     }
 
     [RelayCommand]
     private void OpenRoom(RoomCardViewModel? card)
     {
+        if (card is { IsUnassigned: true })
+        {
+            EditSlotLabel(card);
+            return;
+        }
         if (card?.Room is null || card.IsPlaceholder || SelectedBuilding is null) return;
         foreach (var slot in Slots) slot.IsSelected = false;
         card.IsSelected = true;
@@ -355,5 +379,43 @@ public partial class MainViewModel : ObservableObject, IDisposable
     {
         if (_dialogs.Confirm("終了しますか？", "団地管理"))
             System.Windows.Application.Current.Shutdown();
+    }
+
+    // 連続した空き枠の表示文字。保存位置が先頭でなくても、その空き枠の中にあれば表示する
+    static string SlotLabelFor(Dictionary<(int Level, int Index), string> labels, FloorDef floor, int start, int span)
+    {
+        for (var i = start; i < start + span && i < floor.Rooms.Count; i++)
+        {
+            if (labels.TryGetValue((floor.Level, i), out var label))
+                return label;
+        }
+        return "";
+    }
+
+    // 割り当て無し枠をクリックしたら表示文字を入力する。部屋の編集と同じくロック中でも開ける
+    void EditSlotLabel(RoomCardViewModel card)
+    {
+        var b = SelectedBuilding;
+        if (b is null) return;
+        var dlg = new Views.SlotLabelWindow(card.SlotLabel) { Owner = _dialogs.Owner };
+        if (dlg.ShowDialog() != true) return;
+        try
+        {
+            // 同じ空き枠の中に残っている古い保存位置を消してから、先頭位置に保存する
+            var floor = b.Floors.FirstOrDefault(f => f.Level == card.FloorLevel);
+            var labels = _db.LoadSlotLabels(b.Id);
+            for (var i = card.Column; i < card.Column + card.ColumnSpan && floor is not null && i < floor.Rooms.Count; i++)
+            {
+                if (i != card.Column && labels.ContainsKey((card.FloorLevel, i)))
+                    _db.SaveSlotLabel(b.Id, card.FloorLevel, i, "");
+            }
+            _db.SaveSlotLabel(b.Id, card.FloorLevel, card.Column, dlg.Value);
+        }
+        catch (Exception ex)
+        {
+            _dialogs.Info("表示文字を保存できませんでした。\n" + ex.Message);
+            return;
+        }
+        RebuildSlots();
     }
 }

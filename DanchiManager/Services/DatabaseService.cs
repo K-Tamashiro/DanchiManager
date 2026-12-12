@@ -56,6 +56,8 @@ public sealed class DatabaseService : IDisposable
 
     public void Dispose() => _cnn.Dispose();
 
+    const string RoomLayoutColumn = "\"間取り\"";
+
     void EnsureSchema()
     {
         using var cmd = _cnn.CreateCommand();
@@ -102,6 +104,26 @@ public sealed class DatabaseService : IDisposable
             );
             """;
         cmd.ExecuteNonQuery();
+        EnsureRoomLayoutColumn();
+        EnsureSlotLabelsTable();
+    }
+
+    // 既存 DB には間取り列が無いので、無ければ追加する（既存の部屋は未設定になる）
+    void EnsureRoomLayoutColumn()
+    {
+        using var info = _cnn.CreateCommand();
+        info.CommandText = "PRAGMA table_info(danchi)";
+        using (var r = info.ExecuteReader())
+        {
+            while (r.Read())
+            {
+                if (string.Equals(r.GetString(1), "間取り", StringComparison.Ordinal))
+                    return;
+            }
+        }
+        using var alter = _cnn.CreateCommand();
+        alter.CommandText = "ALTER TABLE danchi ADD COLUMN " + RoomLayoutColumn + " TEXT DEFAULT ''";
+        alter.ExecuteNonQuery();
     }
 
     void SeedIfEmpty()
@@ -214,8 +236,8 @@ public sealed class DatabaseService : IDisposable
         var list = new List<RoomRecord>();
         using var cmd = _cnn.CreateCommand();
         cmd.CommandText = buildingName is null
-            ? """SELECT "棟","部屋番号","名前","フリガナ","性別","人数","バイク","自転車","電話","空きフラグ","備考","更新日","入居順","会員" FROM danchi"""
-            : """SELECT "棟","部屋番号","名前","フリガナ","性別","人数","バイク","自転車","電話","空きフラグ","備考","更新日","入居順","会員" FROM danchi WHERE "棟" = $b""";
+            ? """SELECT "棟","部屋番号","名前","フリガナ","性別","人数","バイク","自転車","電話","空きフラグ","備考","更新日","入居順","会員","間取り" FROM danchi"""
+            : """SELECT "棟","部屋番号","名前","フリガナ","性別","人数","バイク","自転車","電話","空きフラグ","備考","更新日","入居順","会員","間取り" FROM danchi WHERE "棟" = $b""";
         if (buildingName is not null) cmd.Parameters.AddWithValue("$b", buildingName);
         using var r = cmd.ExecuteReader();
         while (r.Read()) list.Add(ReadRoom(r));
@@ -225,7 +247,7 @@ public sealed class DatabaseService : IDisposable
     public RoomRecord? LoadRoom(string buildingName, string roomNo)
     {
         using var cmd = _cnn.CreateCommand();
-        cmd.CommandText = """SELECT "棟","部屋番号","名前","フリガナ","性別","人数","バイク","自転車","電話","空きフラグ","備考","更新日","入居順","会員" FROM danchi WHERE "棟" = $b AND "部屋番号" = $r""";
+        cmd.CommandText = """SELECT "棟","部屋番号","名前","フリガナ","性別","人数","バイク","自転車","電話","空きフラグ","備考","更新日","入居順","会員","間取り" FROM danchi WHERE "棟" = $b AND "部屋番号" = $r""";
         cmd.Parameters.AddWithValue("$b", buildingName);
         cmd.Parameters.AddWithValue("$r", roomNo);
         using var r = cmd.ExecuteReader();
@@ -248,6 +270,7 @@ public sealed class DatabaseService : IDisposable
         UpdatedAt = r.IsDBNull(11) ? "" : r.GetString(11),
         SortOrder = r.IsDBNull(12) ? 0 : Convert.ToInt32(r.GetValue(12)),
         Member = !r.IsDBNull(13) && string.Equals(Convert.ToString(r.GetValue(13)), "True", StringComparison.OrdinalIgnoreCase),
+        Layout = r.IsDBNull(14) ? "" : r.GetString(14).Trim(),
     };
 
     public void UpsertRoom(RoomRecord room)
@@ -270,8 +293,8 @@ public sealed class DatabaseService : IDisposable
         using var ins = _cnn.CreateCommand();
         ins.Transaction = tx;
         ins.CommandText = """
-            INSERT INTO danchi ("棟","部屋番号","名前","フリガナ","性別","人数","バイク","自転車","電話","空きフラグ","備考","更新日","入居順","会員")
-            VALUES ($b,$r,$n,$f,$g,$p,$k,$c,$t,$v,$note,$u,$s,$m)
+            INSERT INTO danchi ("棟","部屋番号","名前","フリガナ","性別","人数","バイク","自転車","電話","空きフラグ","備考","更新日","入居順","会員","間取り")
+            VALUES ($b,$r,$n,$f,$g,$p,$k,$c,$t,$v,$note,$u,$s,$m,$layout)
             """;
         ins.Parameters.AddWithValue("$b", room.BuildingName);
         ins.Parameters.AddWithValue("$r", room.RoomNo);
@@ -287,6 +310,7 @@ public sealed class DatabaseService : IDisposable
         ins.Parameters.AddWithValue("$u", room.UpdatedAt);
         ins.Parameters.AddWithValue("$s", room.SortOrder);
         ins.Parameters.AddWithValue("$m", room.Member ? "True" : "False");
+        ins.Parameters.AddWithValue("$layout", room.Layout);
         ins.ExecuteNonQuery();
     }
 
@@ -294,6 +318,7 @@ public sealed class DatabaseService : IDisposable
     {
         var empty = RoomRecord.Empty(buildingName, roomNo, sortOrder);
         empty.Note = keepNote;
+        empty.Layout = LoadRoom(buildingName, roomNo)?.Layout ?? "";
         UpsertRoom(empty);
     }
 
@@ -306,6 +331,7 @@ public sealed class DatabaseService : IDisposable
             Exec(tx, """UPDATE kaihi SET "棟" = $n WHERE "棟" = $o""", ("$n", building.Name), ("$o", oldName));
         }
         SaveBuildingCore(building, tx);
+        ReconcileSlotLabels(building, tx);
 
         var wanted = building.AllRoomNos.ToHashSet();
         using var exist = _cnn.CreateCommand();
@@ -345,6 +371,7 @@ public sealed class DatabaseService : IDisposable
     {
         using var tx = _cnn.BeginTransaction();
         Exec(tx, "DELETE FROM buildings WHERE id = $id", ("$id", id));
+        Exec(tx, "DELETE FROM slot_labels WHERE building_id = $id", ("$id", id));
         Exec(tx, """DELETE FROM danchi WHERE "棟" = $n""", ("$n", name));
         Exec(tx, """DELETE FROM kaihi WHERE "棟" = $n""", ("$n", name));
         tx.Commit();
@@ -542,5 +569,88 @@ public sealed class DatabaseService : IDisposable
         cmd.CommandText = sql;
         foreach (var (n, v) in args) cmd.Parameters.AddWithValue(n, v);
         cmd.ExecuteNonQuery();
+    }
+
+    // 割り当て無し枠（空の部屋番号）に表示する文字。棟・階・連続する空き枠の先頭位置で覚える
+    void EnsureSlotLabelsTable()
+    {
+        using var cmd = _cnn.CreateCommand();
+        cmd.CommandText = """
+            CREATE TABLE IF NOT EXISTS slot_labels (
+              building_id TEXT NOT NULL,
+              floor_level INTEGER NOT NULL,
+              start_index INTEGER NOT NULL,
+              label TEXT NOT NULL,
+              PRIMARY KEY (building_id, floor_level, start_index)
+            );
+            """;
+        cmd.ExecuteNonQuery();
+    }
+
+    public Dictionary<(int Level, int Index), string> LoadSlotLabels(string buildingId)
+    {
+        var labels = new Dictionary<(int Level, int Index), string>();
+        using var cmd = _cnn.CreateCommand();
+        cmd.CommandText = "SELECT floor_level, start_index, label FROM slot_labels WHERE building_id = $id";
+        cmd.Parameters.AddWithValue("$id", buildingId);
+        using var r = cmd.ExecuteReader();
+        while (r.Read())
+            labels[(r.GetInt32(0), r.GetInt32(1))] = r.GetString(2);
+        return labels;
+    }
+
+    public void SaveSlotLabel(string buildingId, int level, int startIndex, string label)
+    {
+        using var tx = _cnn.BeginTransaction();
+        if (label.Length == 0)
+        {
+            Exec(tx, "DELETE FROM slot_labels WHERE building_id = $id AND floor_level = $lv AND start_index = $ix",
+                ("$id", buildingId), ("$lv", level), ("$ix", startIndex));
+        }
+        else
+        {
+            Exec(tx, """
+                INSERT INTO slot_labels (building_id, floor_level, start_index, label) VALUES ($id, $lv, $ix, $lb)
+                ON CONFLICT(building_id, floor_level, start_index) DO UPDATE SET label = $lb
+                """, ("$id", buildingId), ("$lv", level), ("$ix", startIndex), ("$lb", label));
+        }
+        tx.Commit();
+    }
+
+    // 棟の部屋並びを編集した後、表示文字を空き枠の先頭に付け直す。
+    // 覚えた位置がまだ割り当て無し枠なら、その枠を含む連続した空き枠の先頭へ移す。
+    // 覚えた位置が部屋になった、または階が無くなった場合は表示文字を消す。
+    void ReconcileSlotLabels(Building building, SqliteTransaction tx)
+    {
+        var stored = new List<(int Level, int Index, string Label)>();
+        using (var cmd = _cnn.CreateCommand())
+        {
+            cmd.Transaction = tx;
+            cmd.CommandText = "SELECT floor_level, start_index, label FROM slot_labels WHERE building_id = $id ORDER BY floor_level, start_index";
+            cmd.Parameters.AddWithValue("$id", building.Id);
+            using var r = cmd.ExecuteReader();
+            while (r.Read())
+                stored.Add((r.GetInt32(0), r.GetInt32(1), r.GetString(2)));
+        }
+        if (stored.Count == 0) return;
+
+        var kept = new Dictionary<(int Level, int Start), string>();
+        foreach (var (level, index, label) in stored)
+        {
+            var floor = building.Floors.FirstOrDefault(f => f.Level == level);
+            if (floor is null || index < 0 || index >= floor.Rooms.Count || floor.Rooms[index].Length > 0)
+                continue;
+            var start = index;
+            while (start > 0 && floor.Rooms[start - 1].Length == 0) start--;
+            // 同じ空き枠に2つ重なった場合は、先に並んでいる方を残す
+            kept.TryAdd((level, start), label);
+        }
+
+        Exec(tx, "DELETE FROM slot_labels WHERE building_id = $id", ("$id", building.Id));
+        foreach (var ((level, start), label) in kept)
+        {
+            Exec(tx, "INSERT INTO slot_labels (building_id, floor_level, start_index, label) VALUES ($id, $lv, $ix, $lb)",
+                ("$id", building.Id), ("$lv", level), ("$ix", start), ("$lb", label));
+        }
     }
 }

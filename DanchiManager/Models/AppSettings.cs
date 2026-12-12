@@ -10,6 +10,9 @@ public sealed class AppSettings
     public bool UseCustomPath { get; set; }
     public int UiFontSize { get; set; } = 16;
     public string LastBuildingName { get; set; } = "";
+
+    // 帳票の印刷プレビューで最後に選んだ種類。false = 提出用、true = 管理用（大きい文字）
+    public bool PrintManagementMode { get; set; }
     public string PhonePrefix1 { get; set; } = "075-";
     public string PhonePrefix2 { get; set; } = "090-";
     public string PhonePrefix3 { get; set; } = "070-";

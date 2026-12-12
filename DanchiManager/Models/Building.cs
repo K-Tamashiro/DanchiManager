@@ -10,5 +10,6 @@ public partial class Building : ObservableObject
     [ObservableProperty] private bool _skip4 = true;
     [ObservableProperty] private List<FloorDef> _floors = [];
 
-    public IEnumerable<string> AllRoomNos => Floors.SelectMany(f => f.Rooms);
+    // 空の部屋番号は駐輪場・集会所などの割り当て無し枠なので、部屋としては扱わない
+    public IEnumerable<string> AllRoomNos => Floors.SelectMany(f => f.Rooms).Where(no => no.Length > 0);
 }

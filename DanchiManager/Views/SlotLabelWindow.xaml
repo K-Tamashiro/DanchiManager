@@ -1,0 +1,20 @@
+﻿<Window x:Class="DanchiManager.Views.SlotLabelWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="空き枠の表示文字" Width="420" SizeToContent="Height" ResizeMode="NoResize"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
+        FontSize="{Binding FontSize, Source={x:Static vm:UiSettings.Current}}"
+        xmlns:vm="clr-namespace:DanchiManager.ViewModels">
+  <StackPanel Margin="16">
+    <TextBlock Style="{StaticResource DialogHeading}" Text="空き枠に表示する文字" Margin="0,0,0,8"/>
+    <TextBlock Text="1行目" FontWeight="Bold"/>
+    <TextBox x:Name="Line1Box" MinHeight="36" VerticalContentAlignment="Center" MaxLength="20"/>
+    <TextBlock Text="2行目" FontWeight="Bold" Margin="0,8,0,0"/>
+    <TextBox x:Name="Line2Box" MinHeight="36" VerticalContentAlignment="Center" MaxLength="20"/>
+    <TextBlock Text="両方を空にして OK を押すと、表示を消します。" Margin="0,8,0,0" Foreground="#333333"/>
+    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
+      <Button Style="{StaticResource WinButton}" Content="OK" Click="Ok_Click" Width="90" Height="36"/>
+      <Button Style="{StaticResource WinButton}" Content="キャンセル" IsCancel="True" Width="110" Height="36"/>
+    </StackPanel>
+  </StackPanel>
+</Window>

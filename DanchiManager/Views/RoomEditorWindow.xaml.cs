@@ -69,6 +69,14 @@ public partial class RoomEditorWindow
         MoveNext();
     }
 
+    // コンボボックスでも ENTER は次の入力欄（氏名）へ移るだけで、登録はしない
+    void LayoutBox_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Enter || LayoutBox.IsDropDownOpen) return;
+        e.Handled = true;
+        NameBox.Focus();
+    }
+
     void SelectAllOnFocus(object sender, KeyboardFocusChangedEventArgs e)
     {
         if (sender is not TextBox box) return;

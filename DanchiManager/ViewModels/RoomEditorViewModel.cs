@@ -74,6 +74,14 @@ public partial class RoomEditorViewModel : ObservableObject
     }
 
     public VacancyFlag[] Vacancies { get; } = [VacancyFlag.Vacant, VacancyFlag.Hospital, VacancyFlag.Occupied];
+    public IReadOnlyList<LayoutChoice> LayoutChoices { get; } =
+    [
+        new("", "未設定"),
+        new("3DK", "3DK"),
+        new("2DK", "2DK"),
+        new("2K", "2K"),
+    ];
+
     public GenderFlag[] Genders { get; } = [GenderFlag.Male, GenderFlag.Female, GenderFlag.Unset];
 
     [RelayCommand]
@@ -130,3 +138,6 @@ public partial class RoomEditorViewModel : ObservableObject
         Draft.Furigana += reading;
     }
 }
+
+
+public sealed record LayoutChoice(string Value, string Label);

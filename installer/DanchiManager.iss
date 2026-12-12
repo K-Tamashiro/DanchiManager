@@ -1,7 +1,7 @@
 ﻿; 団地管理マネージャー インストーラー（Inno Setup 6）
 ; scripts\Build-Installer.ps1 から、発行済みフォルダ(SourceDir)とバージョンを渡してビルドする。
 #ifndef MyAppVersion
-  #define MyAppVersion "1.1.0"
+  #define MyAppVersion "1.1.4"
 #endif
 #ifndef SourceDir
   #define SourceDir "..\release\publish"

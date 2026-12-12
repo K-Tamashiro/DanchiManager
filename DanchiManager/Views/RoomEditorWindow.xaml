@@ -8,12 +8,6 @@
         MinHeight="640" MinWidth="860"
         ResizeMode="CanResize">
   <DockPanel Margin="12">
-    <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right">
-      <Button Style="{StaticResource GoldButton}" Content="会費" Command="{Binding OpenFeesCommand}" Width="80"/>
-      <Button Style="{StaticResource WinButton}" Content="登録" Command="{Binding SaveCommand}" Width="90"/>
-      <Button Style="{StaticResource OrangeButton}" Content="削除して空室" Command="{Binding ClearCommand}" Width="110"/>
-      <Button Style="{StaticResource WinButton}" Content="閉じる" Command="{Binding CancelCommand}" Width="80" IsCancel="True"/>
-    </StackPanel>
 
     <Grid>
       <Grid.ColumnDefinitions>
@@ -21,8 +15,15 @@
         <ColumnDefinition Width="*"/>
         <ColumnDefinition Width="270"/>
       </Grid.ColumnDefinitions>
-      <Border Style="{StaticResource BevelBorder}" Margin="0,0,12,12" Background="#F7F4E8" Padding="10">
-        <StackPanel>
+      <Border Style="{StaticResource BevelBorder}" Margin="0,0,12,0" Background="#F7F4E8" Padding="10">
+        <DockPanel>
+          <StackPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
+            <Button Style="{StaticResource GoldButton}" Content="会費" Command="{Binding OpenFeesCommand}"
+                    Height="36" Margin="0,0,0,8" TabIndex="8"/>
+            <Button Style="{StaticResource OrangeButton}" Content="削除して空室" Command="{Binding ClearCommand}"
+                    Height="36" Margin="0" TabIndex="10" IsTabStop="False"/>
+          </StackPanel>
+          <StackPanel>
           <Border Background="#DCEBFA" BorderBrush="#7A9CBD" BorderThickness="1"
                   CornerRadius="4" Padding="10,8" Margin="0,0,0,12">
             <TextBlock Text="{Binding Draft.RoomNo, StringFormat={}{0} 号室}" FontWeight="Bold"
@@ -44,7 +45,14 @@
           <RadioButton Content="未設定" GroupName="Gen"
                        IsChecked="{Binding Draft.Gender, Converter={StaticResource EnumEq}, ConverterParameter=Unset}"/>
           <CheckBox Content="会員" IsChecked="{Binding Draft.Member}" Margin="0,12,0,0"/>
-        </StackPanel>
+          <TextBlock Text="間取り" FontWeight="Bold" Margin="0,12,0,2"/>
+          <ComboBox x:Name="LayoutBox" ItemsSource="{Binding LayoutChoices}"
+                    DisplayMemberPath="Label" SelectedValuePath="Value"
+                    SelectedValue="{Binding Draft.Layout, Mode=TwoWay}"
+                    MinHeight="32" VerticalContentAlignment="Center"
+                    PreviewKeyDown="LayoutBox_PreviewKeyDown"/>
+          </StackPanel>
+        </DockPanel>
       </Border>
 
       <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto" Margin="0,0,12,0">
@@ -113,8 +121,16 @@
         </StackPanel>
       </ScrollViewer>
 
-      <DockPanel Grid.Column="2" Margin="0,0,0,12" VerticalAlignment="Top">
-        <TextBlock DockPanel.Dock="Top" Text="数字入力" FontWeight="Bold" FontSize="{Binding FontSize, Source={x:Static vm:UiSettings.Current}, Converter={StaticResource Scale}, ConverterParameter=1.5}"/>
+      <DockPanel Grid.Column="2">
+        <Button DockPanel.Dock="Bottom" Style="{StaticResource WinButton}" Content="登録" Command="{Binding SaveCommand}"
+                Width="105" Height="90" Margin="0,8,0,0" HorizontalAlignment="Right"
+                FontWeight="Bold" FontSize="{Binding FontSize, Source={x:Static vm:UiSettings.Current}, Converter={StaticResource Scale}, ConverterParameter=1.6}"
+                TabIndex="9"/>
+        <DockPanel DockPanel.Dock="Top">
+          <Button DockPanel.Dock="Right" Style="{StaticResource WinButton}" Content="閉じる" Command="{Binding CancelCommand}"
+                  Width="80" Height="30" Margin="0" VerticalAlignment="Center" IsCancel="True" TabIndex="11"/>
+          <TextBlock Text="数字入力" FontWeight="Bold" VerticalAlignment="Center" FontSize="{Binding FontSize, Source={x:Static vm:UiSettings.Current}, Converter={StaticResource Scale}, ConverterParameter=1.5}"/>
+        </DockPanel>
         <TextBlock x:Name="TargetCaption" DockPanel.Dock="Top" Text="数字欄を選んでください" Margin="0,4,0,8" FontWeight="Bold" Foreground="#102080" TextWrapping="Wrap" FontSize="{Binding FontSize, Source={x:Static vm:UiSettings.Current}, Converter={StaticResource Scale}, ConverterParameter=1.25}"/>
         <v:NumberPicker x:Name="Picker"/>
       </DockPanel>
